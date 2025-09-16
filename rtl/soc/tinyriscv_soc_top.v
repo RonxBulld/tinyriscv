@@ -16,10 +16,11 @@
 
 `include "../core/defines.v"
 
-// tinyriscv soc顶层模块
+// tinyriscv soc顶层模块 - 支持5倍频率时钟域
 module tinyriscv_soc_top(
 
-    input wire clk,
+    input wire clk,              // 主时钟
+    input wire clk_5x,           // 5倍频率时钟
     input wire rst,
 
     output reg over,         // 测试是否完成信号
@@ -121,6 +122,10 @@ module tinyriscv_soc_top(
     wire jtag_reg_we_o;
     wire[`RegBus] jtag_reg_data_i;
 
+    // 时钟分频器信号
+    wire clk_5x_internal;
+    wire clk_div5;
+
     // tinyriscv
     wire[`INT_BUS] int_flag;
 
@@ -137,6 +142,17 @@ module tinyriscv_soc_top(
     // 低电平点亮LED
     // 低电平表示已经halt住CPU
     assign halted_ind = ~jtag_halt_req_o;
+
+    // 时钟分频器例化
+    clock_divider_5x u_clock_divider(
+        .clk_in(clk),
+        .rst(rst),
+        .clk_5x(clk_5x_internal),
+        .clk_div5(clk_div5)
+    );
+
+    // 使用内部生成的5倍频率时钟，如果外部没有提供
+    wire clk_5x_used = (clk_5x != 1'b0) ? clk_5x : clk_5x_internal;
 
 
     always @ (posedge clk) begin
@@ -254,6 +270,7 @@ module tinyriscv_soc_top(
     // rib模块例化
     rib u_rib(
         .clk(clk),
+        .clk_5x(clk_5x_used),
         .rst(rst),
 
         // master 0 interface
