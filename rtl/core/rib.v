@@ -17,10 +17,11 @@
 `include "defines.v"
 
 
-// RIB总线模块
+// RIB总线模块 - 支持5倍频率时钟域和寄存器打拍
 module rib(
 
-    input wire clk,
+    input wire clk,              // 主时钟
+    input wire clk_5x,           // 5倍频率时钟
     input wire rst,
 
     // master 0 interface
@@ -108,22 +109,184 @@ module rib(
 
     wire[3:0] req;
     reg[1:0] grant;
+    
+    // 5倍频率时钟域寄存器 - 用于打拍
+    // 主设备接口寄存器
+    reg[`MemAddrBus] m0_addr_r1, m0_addr_r2, m0_addr_r3;
+    reg[`MemBus] m0_data_r1, m0_data_r2, m0_data_r3;
+    reg m0_req_r1, m0_req_r2, m0_req_r3;
+    reg m0_we_r1, m0_we_r2, m0_we_r3;
+    
+    reg[`MemAddrBus] m1_addr_r1, m1_addr_r2, m1_addr_r3;
+    reg[`MemBus] m1_data_r1, m1_data_r2, m1_data_r3;
+    reg m1_req_r1, m1_req_r2, m1_req_r3;
+    reg m1_we_r1, m1_we_r2, m1_we_r3;
+    
+    reg[`MemAddrBus] m2_addr_r1, m2_addr_r2, m2_addr_r3;
+    reg[`MemBus] m2_data_r1, m2_data_r2, m2_data_r3;
+    reg m2_req_r1, m2_req_r2, m2_req_r3;
+    reg m2_we_r1, m2_we_r2, m2_we_r3;
+    
+    reg[`MemAddrBus] m3_addr_r1, m3_addr_r2, m3_addr_r3;
+    reg[`MemBus] m3_data_r1, m3_data_r2, m3_data_r3;
+    reg m3_req_r1, m3_req_r2, m3_req_r3;
+    reg m3_we_r1, m3_we_r2, m3_we_r3;
+    
+    // 从设备接口寄存器
+    reg[`MemAddrBus] s0_addr_r1, s0_addr_r2, s0_addr_r3;
+    reg[`MemBus] s0_data_r1, s0_data_r2, s0_data_r3;
+    reg s0_we_r1, s0_we_r2, s0_we_r3;
+    reg[`MemBus] s0_data_out_r1, s0_data_out_r2, s0_data_out_r3;
+    
+    reg[`MemAddrBus] s1_addr_r1, s1_addr_r2, s1_addr_r3;
+    reg[`MemBus] s1_data_r1, s1_data_r2, s1_data_r3;
+    reg s1_we_r1, s1_we_r2, s1_we_r3;
+    reg[`MemBus] s1_data_out_r1, s1_data_out_r2, s1_data_out_r3;
+    
+    reg[`MemAddrBus] s2_addr_r1, s2_addr_r2, s2_addr_r3;
+    reg[`MemBus] s2_data_r1, s2_data_r2, s2_data_r3;
+    reg s2_we_r1, s2_we_r2, s2_we_r3;
+    reg[`MemBus] s2_data_out_r1, s2_data_out_r2, s2_data_out_r3;
+    
+    reg[`MemAddrBus] s3_addr_r1, s3_addr_r2, s3_addr_r3;
+    reg[`MemBus] s3_data_r1, s3_data_r2, s3_data_r3;
+    reg s3_we_r1, s3_we_r2, s3_we_r3;
+    reg[`MemBus] s3_data_out_r1, s3_data_out_r2, s3_data_out_r3;
+    
+    reg[`MemAddrBus] s4_addr_r1, s4_addr_r2, s4_addr_r3;
+    reg[`MemBus] s4_data_r1, s4_data_r2, s4_data_r3;
+    reg s4_we_r1, s4_we_r2, s4_we_r3;
+    reg[`MemBus] s4_data_out_r1, s4_data_out_r2, s4_data_out_r3;
+    
+    reg[`MemAddrBus] s5_addr_r1, s5_addr_r2, s5_addr_r3;
+    reg[`MemBus] s5_data_r1, s5_data_r2, s5_data_r3;
+    reg s5_we_r1, s5_we_r2, s5_we_r3;
+    reg[`MemBus] s5_data_out_r1, s5_data_out_r2, s5_data_out_r3;
+    
+    // 仲裁结果寄存器
+    reg[1:0] grant_r1, grant_r2, grant_r3;
+    reg hold_flag_r1, hold_flag_r2, hold_flag_r3;
 
 
     // 主设备请求信号
     assign req = {m3_req_i, m2_req_i, m1_req_i, m0_req_i};
 
-    // 仲裁逻辑
+    // 5倍频率时钟域寄存器打拍逻辑
+    always @ (posedge clk_5x) begin
+        if (rst == `RstEnable) begin
+            // 主设备寄存器复位
+            m0_addr_r1 <= `ZeroWord; m0_addr_r2 <= `ZeroWord; m0_addr_r3 <= `ZeroWord;
+            m0_data_r1 <= `ZeroWord; m0_data_r2 <= `ZeroWord; m0_data_r3 <= `ZeroWord;
+            m0_req_r1 <= 1'b0; m0_req_r2 <= 1'b0; m0_req_r3 <= 1'b0;
+            m0_we_r1 <= 1'b0; m0_we_r2 <= 1'b0; m0_we_r3 <= 1'b0;
+            
+            m1_addr_r1 <= `ZeroWord; m1_addr_r2 <= `ZeroWord; m1_addr_r3 <= `ZeroWord;
+            m1_data_r1 <= `ZeroWord; m1_data_r2 <= `ZeroWord; m1_data_r3 <= `ZeroWord;
+            m1_req_r1 <= 1'b0; m1_req_r2 <= 1'b0; m1_req_r3 <= 1'b0;
+            m1_we_r1 <= 1'b0; m1_we_r2 <= 1'b0; m1_we_r3 <= 1'b0;
+            
+            m2_addr_r1 <= `ZeroWord; m2_addr_r2 <= `ZeroWord; m2_addr_r3 <= `ZeroWord;
+            m2_data_r1 <= `ZeroWord; m2_data_r2 <= `ZeroWord; m2_data_r3 <= `ZeroWord;
+            m2_req_r1 <= 1'b0; m2_req_r2 <= 1'b0; m2_req_r3 <= 1'b0;
+            m2_we_r1 <= 1'b0; m2_we_r2 <= 1'b0; m2_we_r3 <= 1'b0;
+            
+            m3_addr_r1 <= `ZeroWord; m3_addr_r2 <= `ZeroWord; m3_addr_r3 <= `ZeroWord;
+            m3_data_r1 <= `ZeroWord; m3_data_r2 <= `ZeroWord; m3_data_r3 <= `ZeroWord;
+            m3_req_r1 <= 1'b0; m3_req_r2 <= 1'b0; m3_req_r3 <= 1'b0;
+            m3_we_r1 <= 1'b0; m3_we_r2 <= 1'b0; m3_we_r3 <= 1'b0;
+            
+            // 从设备寄存器复位
+            s0_addr_r1 <= `ZeroWord; s0_addr_r2 <= `ZeroWord; s0_addr_r3 <= `ZeroWord;
+            s0_data_r1 <= `ZeroWord; s0_data_r2 <= `ZeroWord; s0_data_r3 <= `ZeroWord;
+            s0_we_r1 <= 1'b0; s0_we_r2 <= 1'b0; s0_we_r3 <= 1'b0;
+            s0_data_out_r1 <= `ZeroWord; s0_data_out_r2 <= `ZeroWord; s0_data_out_r3 <= `ZeroWord;
+            
+            s1_addr_r1 <= `ZeroWord; s1_addr_r2 <= `ZeroWord; s1_addr_r3 <= `ZeroWord;
+            s1_data_r1 <= `ZeroWord; s1_data_r2 <= `ZeroWord; s1_data_r3 <= `ZeroWord;
+            s1_we_r1 <= 1'b0; s1_we_r2 <= 1'b0; s1_we_r3 <= 1'b0;
+            s1_data_out_r1 <= `ZeroWord; s1_data_out_r2 <= `ZeroWord; s1_data_out_r3 <= `ZeroWord;
+            
+            s2_addr_r1 <= `ZeroWord; s2_addr_r2 <= `ZeroWord; s2_addr_r3 <= `ZeroWord;
+            s2_data_r1 <= `ZeroWord; s2_data_r2 <= `ZeroWord; s2_data_r3 <= `ZeroWord;
+            s2_we_r1 <= 1'b0; s2_we_r2 <= 1'b0; s2_we_r3 <= 1'b0;
+            s2_data_out_r1 <= `ZeroWord; s2_data_out_r2 <= `ZeroWord; s2_data_out_r3 <= `ZeroWord;
+            
+            s3_addr_r1 <= `ZeroWord; s3_addr_r2 <= `ZeroWord; s3_addr_r3 <= `ZeroWord;
+            s3_data_r1 <= `ZeroWord; s3_data_r2 <= `ZeroWord; s3_data_r3 <= `ZeroWord;
+            s3_we_r1 <= 1'b0; s3_we_r2 <= 1'b0; s3_we_r3 <= 1'b0;
+            s3_data_out_r1 <= `ZeroWord; s3_data_out_r2 <= `ZeroWord; s3_data_out_r3 <= `ZeroWord;
+            
+            s4_addr_r1 <= `ZeroWord; s4_addr_r2 <= `ZeroWord; s4_addr_r3 <= `ZeroWord;
+            s4_data_r1 <= `ZeroWord; s4_data_r2 <= `ZeroWord; s4_data_r3 <= `ZeroWord;
+            s4_we_r1 <= 1'b0; s4_we_r2 <= 1'b0; s4_we_r3 <= 1'b0;
+            s4_data_out_r1 <= `ZeroWord; s4_data_out_r2 <= `ZeroWord; s4_data_out_r3 <= `ZeroWord;
+            
+            s5_addr_r1 <= `ZeroWord; s5_addr_r2 <= `ZeroWord; s5_addr_r3 <= `ZeroWord;
+            s5_data_r1 <= `ZeroWord; s5_data_r2 <= `ZeroWord; s5_data_r3 <= `ZeroWord;
+            s5_we_r1 <= 1'b0; s5_we_r2 <= 1'b0; s5_we_r3 <= 1'b0;
+            s5_data_out_r1 <= `ZeroWord; s5_data_out_r2 <= `ZeroWord; s5_data_out_r3 <= `ZeroWord;
+            
+            // 仲裁结果寄存器复位
+            grant_r1 <= 2'b00; grant_r2 <= 2'b00; grant_r3 <= 2'b00;
+            hold_flag_r1 <= 1'b0; hold_flag_r2 <= 1'b0; hold_flag_r3 <= 1'b0;
+        end else begin
+            // 第一级寄存器 - 输入打拍
+            m0_addr_r1 <= m0_addr_i; m0_data_r1 <= m0_data_i; m0_req_r1 <= m0_req_i; m0_we_r1 <= m0_we_i;
+            m1_addr_r1 <= m1_addr_i; m1_data_r1 <= m1_data_i; m1_req_r1 <= m1_req_i; m1_we_r1 <= m1_we_i;
+            m2_addr_r1 <= m2_addr_i; m2_data_r1 <= m2_data_i; m2_req_r1 <= m2_req_i; m2_we_r1 <= m2_we_i;
+            m3_addr_r1 <= m3_addr_i; m3_data_r1 <= m3_data_i; m3_req_r1 <= m3_req_i; m3_we_r1 <= m3_we_i;
+            
+            // 第二级寄存器 - 中间打拍
+            m0_addr_r2 <= m0_addr_r1; m0_data_r2 <= m0_data_r1; m0_req_r2 <= m0_req_r1; m0_we_r2 <= m0_we_r1;
+            m1_addr_r2 <= m1_addr_r1; m1_data_r2 <= m1_data_r1; m1_req_r2 <= m1_req_r1; m1_we_r2 <= m1_we_r1;
+            m2_addr_r2 <= m2_addr_r1; m2_data_r2 <= m2_data_r1; m2_req_r2 <= m2_req_r1; m2_we_r2 <= m2_we_r1;
+            m3_addr_r2 <= m3_addr_r1; m3_data_r2 <= m3_data_r1; m3_req_r2 <= m3_req_r1; m3_we_r2 <= m3_we_r1;
+            
+            // 第三级寄存器 - 输出打拍
+            m0_addr_r3 <= m0_addr_r2; m0_data_r3 <= m0_data_r2; m0_req_r3 <= m0_req_r2; m0_we_r3 <= m0_we_r2;
+            m1_addr_r3 <= m1_addr_r2; m1_data_r3 <= m1_data_r2; m1_req_r3 <= m1_req_r2; m1_we_r3 <= m1_we_r2;
+            m2_addr_r3 <= m2_addr_r2; m2_data_r3 <= m2_data_r2; m2_req_r3 <= m2_req_r2; m2_we_r3 <= m2_we_r2;
+            m3_addr_r3 <= m3_addr_r2; m3_data_r3 <= m3_data_r2; m3_req_r3 <= m3_req_r2; m3_we_r3 <= m3_we_r2;
+            
+            // 从设备寄存器打拍
+            s0_addr_r1 <= s0_addr_o; s0_data_r1 <= s0_data_o; s0_we_r1 <= s0_we_o; s0_data_out_r1 <= s0_data_i;
+            s1_addr_r1 <= s1_addr_o; s1_data_r1 <= s1_data_o; s1_we_r1 <= s1_we_o; s1_data_out_r1 <= s1_data_i;
+            s2_addr_r1 <= s2_addr_o; s2_data_r1 <= s2_data_o; s2_we_r1 <= s2_we_o; s2_data_out_r1 <= s2_data_i;
+            s3_addr_r1 <= s3_addr_o; s3_data_r1 <= s3_data_o; s3_we_r1 <= s3_we_o; s3_data_out_r1 <= s3_data_i;
+            s4_addr_r1 <= s4_addr_o; s4_data_r1 <= s4_data_o; s4_we_r1 <= s4_we_o; s4_data_out_r1 <= s4_data_i;
+            s5_addr_r1 <= s5_addr_o; s5_data_r1 <= s5_data_o; s5_we_r1 <= s5_we_o; s5_data_out_r1 <= s5_data_i;
+            
+            s0_addr_r2 <= s0_addr_r1; s0_data_r2 <= s0_data_r1; s0_we_r2 <= s0_we_r1; s0_data_out_r2 <= s0_data_out_r1;
+            s1_addr_r2 <= s1_addr_r1; s1_data_r2 <= s1_data_r1; s1_we_r2 <= s1_we_r1; s1_data_out_r2 <= s1_data_out_r1;
+            s2_addr_r2 <= s2_addr_r1; s2_data_r2 <= s2_data_r1; s2_we_r2 <= s2_we_r1; s2_data_out_r2 <= s2_data_out_r1;
+            s3_addr_r2 <= s3_addr_r1; s3_data_r2 <= s3_data_r1; s3_we_r2 <= s3_we_r1; s3_data_out_r2 <= s3_data_out_r1;
+            s4_addr_r2 <= s4_addr_r1; s4_data_r2 <= s4_data_r1; s4_we_r2 <= s4_we_r1; s4_data_out_r2 <= s4_data_out_r1;
+            s5_addr_r2 <= s5_addr_r1; s5_data_r2 <= s5_data_r1; s5_we_r2 <= s5_we_r1; s5_data_out_r2 <= s5_data_out_r1;
+            
+            s0_addr_r3 <= s0_addr_r2; s0_data_r3 <= s0_data_r2; s0_we_r3 <= s0_we_r2; s0_data_out_r3 <= s0_data_out_r2;
+            s1_addr_r3 <= s1_addr_r2; s1_data_r3 <= s1_data_r2; s1_we_r3 <= s1_we_r2; s1_data_out_r3 <= s1_data_out_r2;
+            s2_addr_r3 <= s2_addr_r2; s2_data_r3 <= s2_data_r2; s2_we_r3 <= s2_we_r2; s2_data_out_r3 <= s2_data_out_r2;
+            s3_addr_r3 <= s3_addr_r2; s3_data_r3 <= s3_data_r2; s3_we_r3 <= s3_we_r2; s3_data_out_r3 <= s3_data_out_r2;
+            s4_addr_r3 <= s4_addr_r2; s4_data_r3 <= s4_data_r2; s4_we_r3 <= s4_we_r2; s4_data_out_r3 <= s4_data_out_r2;
+            s5_addr_r3 <= s5_addr_r2; s5_data_r3 <= s5_data_r2; s5_we_r3 <= s5_we_r2; s5_data_out_r3 <= s5_data_out_r2;
+            
+            // 仲裁结果寄存器打拍
+            grant_r1 <= grant; grant_r2 <= grant_r1; grant_r3 <= grant_r2;
+            hold_flag_r1 <= hold_flag_o; hold_flag_r2 <= hold_flag_r1; hold_flag_r3 <= hold_flag_r2;
+        end
+    end
+
+    // 仲裁逻辑 - 使用打拍后的信号
     // 固定优先级仲裁机制
     // 优先级由高到低：主设备3，主设备0，主设备2，主设备1
     always @ (*) begin
-        if (req[3]) begin
+        if (m3_req_r3) begin
             grant = grant3;
             hold_flag_o = `HoldEnable;
-        end else if (req[0]) begin
+        end else if (m0_req_r3) begin
             grant = grant0;
             hold_flag_o = `HoldEnable;
-        end else if (req[2]) begin
+        end else if (m2_req_r3) begin
             grant = grant2;
             hold_flag_o = `HoldEnable;
         end else begin
@@ -132,7 +295,7 @@ module rib(
         end
     end
 
-    // 根据仲裁结果，选择(访问)对应的从设备
+    // 根据仲裁结果，选择(访问)对应的从设备 - 使用打拍后的信号
     always @ (*) begin
         m0_data_o = `ZeroWord;
         m1_data_o = `INST_NOP;
@@ -158,43 +321,43 @@ module rib(
         s4_we_o = `WriteDisable;
         s5_we_o = `WriteDisable;
 
-        case (grant)
+        case (grant_r3)
             grant0: begin
-                case (m0_addr_i[31:28])
+                case (m0_addr_r3[31:28])
                     slave_0: begin
-                        s0_we_o = m0_we_i;
-                        s0_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s0_data_o = m0_data_i;
+                        s0_we_o = m0_we_r3;
+                        s0_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s0_data_o = m0_data_r3;
                         m0_data_o = s0_data_i;
                     end
                     slave_1: begin
-                        s1_we_o = m0_we_i;
-                        s1_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s1_data_o = m0_data_i;
+                        s1_we_o = m0_we_r3;
+                        s1_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s1_data_o = m0_data_r3;
                         m0_data_o = s1_data_i;
                     end
                     slave_2: begin
-                        s2_we_o = m0_we_i;
-                        s2_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s2_data_o = m0_data_i;
+                        s2_we_o = m0_we_r3;
+                        s2_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s2_data_o = m0_data_r3;
                         m0_data_o = s2_data_i;
                     end
                     slave_3: begin
-                        s3_we_o = m0_we_i;
-                        s3_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s3_data_o = m0_data_i;
+                        s3_we_o = m0_we_r3;
+                        s3_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s3_data_o = m0_data_r3;
                         m0_data_o = s3_data_i;
                     end
                     slave_4: begin
-                        s4_we_o = m0_we_i;
-                        s4_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s4_data_o = m0_data_i;
+                        s4_we_o = m0_we_r3;
+                        s4_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s4_data_o = m0_data_r3;
                         m0_data_o = s4_data_i;
                     end
                     slave_5: begin
-                        s5_we_o = m0_we_i;
-                        s5_addr_o = {{4'h0}, {m0_addr_i[27:0]}};
-                        s5_data_o = m0_data_i;
+                        s5_we_o = m0_we_r3;
+                        s5_addr_o = {{4'h0}, {m0_addr_r3[27:0]}};
+                        s5_data_o = m0_data_r3;
                         m0_data_o = s5_data_i;
                     end
                     default: begin
@@ -203,41 +366,41 @@ module rib(
                 endcase
             end
             grant1: begin
-                case (m1_addr_i[31:28])
+                case (m1_addr_r3[31:28])
                     slave_0: begin
-                        s0_we_o = m1_we_i;
-                        s0_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s0_data_o = m1_data_i;
+                        s0_we_o = m1_we_r3;
+                        s0_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s0_data_o = m1_data_r3;
                         m1_data_o = s0_data_i;
                     end
                     slave_1: begin
-                        s1_we_o = m1_we_i;
-                        s1_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s1_data_o = m1_data_i;
+                        s1_we_o = m1_we_r3;
+                        s1_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s1_data_o = m1_data_r3;
                         m1_data_o = s1_data_i;
                     end
                     slave_2: begin
-                        s2_we_o = m1_we_i;
-                        s2_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s2_data_o = m1_data_i;
+                        s2_we_o = m1_we_r3;
+                        s2_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s2_data_o = m1_data_r3;
                         m1_data_o = s2_data_i;
                     end
                     slave_3: begin
-                        s3_we_o = m1_we_i;
-                        s3_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s3_data_o = m1_data_i;
+                        s3_we_o = m1_we_r3;
+                        s3_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s3_data_o = m1_data_r3;
                         m1_data_o = s3_data_i;
                     end
                     slave_4: begin
-                        s4_we_o = m1_we_i;
-                        s4_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s4_data_o = m1_data_i;
+                        s4_we_o = m1_we_r3;
+                        s4_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s4_data_o = m1_data_r3;
                         m1_data_o = s4_data_i;
                     end
                     slave_5: begin
-                        s5_we_o = m1_we_i;
-                        s5_addr_o = {{4'h0}, {m1_addr_i[27:0]}};
-                        s5_data_o = m1_data_i;
+                        s5_we_o = m1_we_r3;
+                        s5_addr_o = {{4'h0}, {m1_addr_r3[27:0]}};
+                        s5_data_o = m1_data_r3;
                         m1_data_o = s5_data_i;
                     end
                     default: begin
@@ -246,41 +409,41 @@ module rib(
                 endcase
             end
             grant2: begin
-                case (m2_addr_i[31:28])
+                case (m2_addr_r3[31:28])
                     slave_0: begin
-                        s0_we_o = m2_we_i;
-                        s0_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s0_data_o = m2_data_i;
+                        s0_we_o = m2_we_r3;
+                        s0_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s0_data_o = m2_data_r3;
                         m2_data_o = s0_data_i;
                     end
                     slave_1: begin
-                        s1_we_o = m2_we_i;
-                        s1_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s1_data_o = m2_data_i;
+                        s1_we_o = m2_we_r3;
+                        s1_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s1_data_o = m2_data_r3;
                         m2_data_o = s1_data_i;
                     end
                     slave_2: begin
-                        s2_we_o = m2_we_i;
-                        s2_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s2_data_o = m2_data_i;
+                        s2_we_o = m2_we_r3;
+                        s2_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s2_data_o = m2_data_r3;
                         m2_data_o = s2_data_i;
                     end
                     slave_3: begin
-                        s3_we_o = m2_we_i;
-                        s3_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s3_data_o = m2_data_i;
+                        s3_we_o = m2_we_r3;
+                        s3_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s3_data_o = m2_data_r3;
                         m2_data_o = s3_data_i;
                     end
                     slave_4: begin
-                        s4_we_o = m2_we_i;
-                        s4_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s4_data_o = m2_data_i;
+                        s4_we_o = m2_we_r3;
+                        s4_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s4_data_o = m2_data_r3;
                         m2_data_o = s4_data_i;
                     end
                     slave_5: begin
-                        s5_we_o = m2_we_i;
-                        s5_addr_o = {{4'h0}, {m2_addr_i[27:0]}};
-                        s5_data_o = m2_data_i;
+                        s5_we_o = m2_we_r3;
+                        s5_addr_o = {{4'h0}, {m2_addr_r3[27:0]}};
+                        s5_data_o = m2_data_r3;
                         m2_data_o = s5_data_i;
                     end
                     default: begin
@@ -289,41 +452,41 @@ module rib(
                 endcase
             end
             grant3: begin
-                case (m3_addr_i[31:28])
+                case (m3_addr_r3[31:28])
                     slave_0: begin
-                        s0_we_o = m3_we_i;
-                        s0_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s0_data_o = m3_data_i;
+                        s0_we_o = m3_we_r3;
+                        s0_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s0_data_o = m3_data_r3;
                         m3_data_o = s0_data_i;
                     end
                     slave_1: begin
-                        s1_we_o = m3_we_i;
-                        s1_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s1_data_o = m3_data_i;
+                        s1_we_o = m3_we_r3;
+                        s1_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s1_data_o = m3_data_r3;
                         m3_data_o = s1_data_i;
                     end
                     slave_2: begin
-                        s2_we_o = m3_we_i;
-                        s2_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s2_data_o = m3_data_i;
+                        s2_we_o = m3_we_r3;
+                        s2_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s2_data_o = m3_data_r3;
                         m3_data_o = s2_data_i;
                     end
                     slave_3: begin
-                        s3_we_o = m3_we_i;
-                        s3_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s3_data_o = m3_data_i;
+                        s3_we_o = m3_we_r3;
+                        s3_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s3_data_o = m3_data_r3;
                         m3_data_o = s3_data_i;
                     end
                     slave_4: begin
-                        s4_we_o = m3_we_i;
-                        s4_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s4_data_o = m3_data_i;
+                        s4_we_o = m3_we_r3;
+                        s4_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s4_data_o = m3_data_r3;
                         m3_data_o = s4_data_i;
                     end
                     slave_5: begin
-                        s5_we_o = m3_we_i;
-                        s5_addr_o = {{4'h0}, {m3_addr_i[27:0]}};
-                        s5_data_o = m3_data_i;
+                        s5_we_o = m3_we_r3;
+                        s5_addr_o = {{4'h0}, {m3_addr_r3[27:0]}};
+                        s5_data_o = m3_data_r3;
                         m3_data_o = s5_data_i;
                     end
                     default: begin
